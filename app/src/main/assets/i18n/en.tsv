@@ -5297,3 +5297,8 @@ CyIME 隐私策略	CyIME Privacy Policy
 已识别为「跨端备份（JSON）」，请选择要合并的项	Recognized as "Cross-device backup (JSON)"; choose items to merge
 所选文件是「自定义按键备份」（.cyime-keys.json），请使用下方「自定义按键备份 → 导入按键」恢复	Selected file is a "Custom key backup" (.cyime-keys.json); use "Custom key backup → Import keys" below
 所选文件是「跨端备份（JSON）」，请使用下方「跨端备份（JSON） → 导入 JSON」恢复	Selected file is a "Cross-device backup (JSON)"; use "Cross-device backup (JSON) → Import JSON" below
+点击	Tapping
+动态点击热区	Smart touch areas
+点在两个键中间时，偏向更可能是下一个字母的那个键，键的样子不变。英文和全拼可用；英文刚打完一个词时，点在句号、逗号键靠空格的一边算空格。	When you tap between two keys, picks the one more likely to be the next letter. Keys look the same. Works for English and full pinyin. In English, right after a word, a tap on the space side of the period or comma key counts as space.
+热区能扩大多少：键宽的 {0}%	How far a touch area can grow: {0}% of a key width
+例：打了 th 之后，深色是 e、a、i、o 这些更可能的键从邻键那里多吃进去的部分，键的样子不变。	Example: after typing th, the dark parts are where likely keys like e, a, i and o take over the edge of a neighboring key. Keys look the same.

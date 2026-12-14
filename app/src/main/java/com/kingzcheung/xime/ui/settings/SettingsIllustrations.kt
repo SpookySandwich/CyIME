@@ -3,6 +3,7 @@ package com.kingzcheung.xime.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -32,7 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
@@ -797,3 +800,69 @@ internal fun JapaneseLongVowelIllustration(mode: com.kingzcheung.xime.ui.keyboar
     }
 }
 
+
+/**
+ * 动态点击热区的图例（用户 12-14 要的可视化）：画一块 26 键，假设刚打了 th，按设置的扩大范围把 e、a、i、o 等
+ * 更可能的键实际吃进去的那块邻键边缘涂深。和键盘上同一个 [com.kingzcheung.xime.keyboard.KeyTouchBias.resolve]，
+ * 只是下一个字母的概率是写死的示例。拖动滑块时跟着变。
+ */
+@Composable
+internal fun AdaptiveKeyTouchIllustration(reach: Float) = LegendKeyboardColors {
+    // 键 10×14（和手机上的键差不多宽高比），三排错开半个键、一个半键。
+    val keys = androidx.compose.runtime.remember {
+        listOf("qwertyuiop" to 0f, "asdfghjkl" to 5f, "zxcvbnm" to 15f).flatMapIndexed { row, (letters, offset) ->
+            letters.mapIndexed { col, c -> c to com.kingzcheung.xime.keyboard.LetterKeyRect(offset + col * 10f, row * 14f, 10f, 14f) }
+        }.toMap()
+    }
+    // th 后面多半是 e、a、i、o、r（english.txt 里大致是这个顺序）。
+    val afterTh = androidx.compose.runtime.remember {
+        FloatArray(26) { 0.002f }.also { p ->
+            mapOf('e' to 0.45f, 'a' to 0.2f, 'i' to 0.15f, 'o' to 0.12f, 'r' to 0.05f).forEach { (c, v) -> p[c - 'a'] = v }
+        }
+    }
+    // 每 0.5 个单位取一个点：原本属于哪个键、现在判给哪个键；两者不同的点就是被邻键吃进去的那块。
+    val grown = androidx.compose.runtime.remember(reach) {
+        val step = 0.5f
+        buildList {
+            var y = step / 2
+            while (y < 42f) {
+                var x = step / 2
+                while (x < 100f) {
+                    val plain = keys.entries.firstOrNull { (_, r) -> x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height }?.key
+                    if (plain != null && com.kingzcheung.xime.keyboard.KeyTouchBias.resolve(keys, plain, x, y, afterTh, reach) != plain)
+                        add(androidx.compose.ui.geometry.Offset(x - step / 2, y - step / 2))
+                    x += step
+                }
+                y += step
+            }
+        }
+    }
+    val keyColor = MaterialTheme.colorScheme.surface
+    val grownColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+    val likelyColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+    val labelColor = MaterialTheme.colorScheme.onSurface
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    Column(Modifier.widthIn(max = SETTINGS_LEGEND_MAX_WIDTH).fillMaxWidth().testTag("adaptive-key-touch-legend")
+        .clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().aspectRatio(100f / 42f)) {
+            val unit = size.width / 100f
+            val gap = 0.6f * unit
+            for ((c, r) in keys) {
+                drawRoundRect(if (afterTh[c - 'a'] >= 0.1f) likelyColor.compositeOver(keyColor) else keyColor,
+                    androidx.compose.ui.geometry.Offset(r.x * unit + gap, r.y * unit + gap),
+                    androidx.compose.ui.geometry.Size(r.width * unit - 2 * gap, r.height * unit - 2 * gap),
+                    androidx.compose.ui.geometry.CornerRadius(1.2f * unit))
+            }
+            val cell = androidx.compose.ui.geometry.Size(0.5f * unit + 0.5f, 0.5f * unit + 0.5f)
+            for (o in grown) drawRect(grownColor, androidx.compose.ui.geometry.Offset(o.x * unit, o.y * unit), cell)
+            for ((c, r) in keys) {
+                val label = measurer.measure(c.toString(), androidx.compose.ui.text.TextStyle(color = labelColor, fontSize = 12.sp))
+                drawText(label, topLeft = androidx.compose.ui.geometry.Offset(
+                    (r.x + r.width / 2) * unit - label.size.width / 2f, (r.y + r.height / 2) * unit - label.size.height / 2f))
+            }
+        }
+        Text("例：打了 th 之后，深色是 e、a、i、o 这些更可能的键从邻键那里多吃进去的部分，键的样子不变。",
+            style = MaterialTheme.typography.bodySmall)
+    }
+}

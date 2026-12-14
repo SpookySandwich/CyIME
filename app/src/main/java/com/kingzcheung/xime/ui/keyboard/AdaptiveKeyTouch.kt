@@ -31,16 +31,34 @@ internal class AdaptiveKeyTouch(
     /** 这一刻下一个字母的概率；给 null 时这一下不偏向任何键（词表没读好、前缀接不上、中文按着 Shift）。 */
     private val next: () -> FloatArray?,
     private val press: (Char) -> Unit,
+    /** 边界最多往键里挪多少（键宽的比例），设置里调。 */
+    private val reach: () -> Float = { KeyTouchBias.DEFAULT_REACH },
+    /** 刚打完一个词的字母，下一下多半是空格（英文）。 */
+    private val afterWord: () -> Boolean = { false },
+    private val pressSpace: () -> Unit = {},
 ) {
     /** 点在 [letter] 键上 ([x], [y])（和 [LetterGeometry] 同一坐标）。换成了旁边的键时打那个键并返回 true。 */
     fun tapInstead(letter: Char, x: Float, y: Float): Boolean {
         val probabilities = next() ?: return false
-        val target = KeyTouchBias.resolve(geometry.snapshot(), letter, x, y, probabilities)
+        val target = KeyTouchBias.resolve(geometry.snapshot(), letter, x, y, probabilities, reach())
         if (target == letter) return false
         press(target)
         return true
     }
+
+    /**
+     * 点在空格旁边的句号、逗号键上，横向位置 [u]（-0.5 左边缘到 0.5 右边缘），空格在 [spaceSide] 那边。
+     * 刚打完一个词、又点在靠空格的一条上时打空格并返回 true（用户 12-14：typed on 打成 typed.on）。
+     */
+    fun spaceInstead(u: Float, spaceSide: Int): Boolean {
+        if (!afterWord() || !KeyTouchBias.spaceInstead(u, spaceSide, reach())) return false
+        pressSpace()
+        return true
+    }
 }
+
+/** 这个键是空格旁边的标点键时，空格在它哪边：1 右、-1 左；别的键是 0。见 [AdaptiveKeyTouch.spaceInstead]。 */
+internal val LocalSpaceBeside = staticCompositionLocalOf { 0 }
 
 internal val LocalAdaptiveKeyTouch = staticCompositionLocalOf<AdaptiveKeyTouch?> { null }
 
@@ -98,6 +116,7 @@ internal fun rememberAdaptiveKeyTouch(
     geometry: LetterGeometry,
     typed: (() -> String)?,
     isShifted: Boolean,
+    reach: Float,
     onKeyPress: (String) -> Unit,
 ): AdaptiveKeyTouch? {
     if (language == null || typed == null) return null
@@ -106,9 +125,10 @@ internal fun rememberAdaptiveKeyTouch(
     val shifted by rememberUpdatedState(isShifted)
     val keyPress by rememberUpdatedState(onKeyPress)
     val text by rememberUpdatedState(typed)
+    val reachNow by rememberUpdatedState(reach)
     return remember(geometry, language) {
         val ascii = language == AdaptiveTouchLanguage.ENGLISH
-        AdaptiveKeyTouch(geometry, {
+        AdaptiveKeyTouch(geometry, next = {
             val m = model
             when {
                 m == null -> null
@@ -116,10 +136,13 @@ internal fun rememberAdaptiveKeyTouch(
                 shifted -> null
                 else -> m.nextLettersBackingOff(text())
             }
-        }) { letter ->
+        }, press = { letter ->
             val key = letter.toString()
             keyPress(com.kingzcheung.xime.rime.MergedLetterInput.tapValue(
                 key, KeysConfigHelper.getKeyCommitValue(key, isAsciiMode = ascii), false, shifted))
-        }
+        }, reach = { reachNow },
+            // 只管英文：全拼组字时句号、空格都会上屏，判错代价不一样，先不动。
+            afterWord = { ascii && text().lastOrNull()?.isLetter() == true },
+            pressSpace = { keyPress("space") })
     }
 }
