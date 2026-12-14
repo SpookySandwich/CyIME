@@ -164,6 +164,9 @@ android {
 
     buildTypes {
         debug {
+            // 试用分支：装在正式版旁边，不覆盖、不动原来的设置和词库。只在这个试用分支上，不进 PR。
+            applicationIdSuffix = ".touchtest"
+            versionNameSuffix = "-touchtest"
             // 本地有正式密钥时沿用它，debug/release 都能覆盖原应用，避免卸载丢数据。
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
