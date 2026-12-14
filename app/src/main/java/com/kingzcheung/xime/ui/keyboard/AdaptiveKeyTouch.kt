@@ -13,9 +13,9 @@ import com.kingzcheung.xime.keyboard.KeyTouchBias
 import com.kingzcheung.xime.keyboard.NextLetterModel
 import com.kingzcheung.xime.settings.InputLanguage
 import com.kingzcheung.xime.settings.InputProfile
-import com.kingzcheung.xime.settings.InputScheme
 import com.kingzcheung.xime.settings.KeysConfigHelper
-import com.kingzcheung.xime.settings.LayoutKind
+import com.kingzcheung.xime.settings.LayoutFeature
+import com.kingzcheung.xime.settings.LayoutFeatures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -49,15 +49,16 @@ internal enum class AdaptiveTouchLanguage { ENGLISH, PINYIN }
 
 /**
  * 这块键盘该不该开动态热区、按哪种语言算。英文：英文模式（中文、日文等键盘切到英文，或英文键盘），
- * 西、德、法等别的字母语言没有词表，不开。全拼：中文全拼 26 键；双拼、14 键、九键、注音编码不是拼音字母串，先不开。
+ * 西、德、法等别的字母语言没有词表，不开。全拼：中文全拼，哪些布局能开看 [LayoutFeature.ADAPTIVE_KEY_TOUCH]
+ * （26 个字母各占一个键的才开，14 键、九键、合并键不开）。
  */
 internal fun adaptiveTouchLanguage(enabled: Boolean, isAsciiMode: Boolean, profile: InputProfile, mergedKeys: Boolean): AdaptiveTouchLanguage? = when {
     !enabled || mergedKeys -> null
     isAsciiMode -> AdaptiveTouchLanguage.ENGLISH.takeIf {
         profile.language == InputLanguage.ENGLISH || !profile.language.typesLettersDirectly
     }
-    profile.language == InputLanguage.CHINESE && profile.scheme == InputScheme.PINYIN &&
-        profile.layout.kind == LayoutKind.ALPHABETIC -> AdaptiveTouchLanguage.PINYIN
+    profile.language == InputLanguage.CHINESE &&
+        LayoutFeatures.supports(LayoutFeature.ADAPTIVE_KEY_TOUCH, profile) -> AdaptiveTouchLanguage.PINYIN
     else -> null
 }
 
