@@ -147,7 +147,7 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
     /** 字母键上的拖动多远才被接管（键宽的倍数）：滑行 [com.kingzcheung.xime.glide.GlideTracker.MIN_SPAN_KEYS]，键盘上手写更远。 */
     claimSpanKeys: Float = com.kingzcheung.xime.glide.GlideTracker.MIN_SPAN_KEYS,
     /**
-     * 英文动态点击热区（[AdaptiveKeyTouch]，默认关时是 null）：字母键点按结算时拿按下的位置问一次，
+     * 动态点击热区（[AdaptiveKeyTouch]，默认关时是 null）：字母键点按结算时拿按下的位置问一次，
      * 落在键边上、旁边的键更可能是下一个字母时它打那个键并返回 true，这一下不再打本键。
      */
     retargetLetterTap: ((Offset) -> Boolean)? = null,

@@ -44,6 +44,11 @@ enum class LayoutFeature(
      */
     CANDIDATE_EMOJI("候选里的表情（最多一个、最早第三、长按换肤色）",
         PINYIN_FAMILY + InputScheme.EXTERNAL + InputScheme.ZHUYIN, emptySet()),
+    /**
+     * 动态点击热区（#344）：点在键边上时偏向更可能是下一个字母的邻键，按全拼编码表算下一个字母。
+     * 要 26 个字母各占一个键；双拼的两个键不是拼音字母串，下一个字母的概率另算，先不管。英文模式不走这张表（键盘总是 26 键式）。
+     */
+    ADAPTIVE_KEY_TOUCH("动态点击热区", setOf(InputScheme.PINYIN), setOf(LayoutNeed.ONE_KEY_PER_LETTER)),
 }
 
 private val PINYIN_FAMILY: Set<InputScheme> get() = setOf(InputScheme.PINYIN, InputScheme.DOUBLE_PINYIN)
