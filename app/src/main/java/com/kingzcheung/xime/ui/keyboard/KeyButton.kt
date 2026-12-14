@@ -360,6 +360,8 @@ fun SwipeableKeyButton(
 ) {
     val customLayout = LocalCustomLayout.current
     val letterGeometry = LocalLetterGeometry.current
+    // 动态点击热区（默认关时是 null）：单个 a–z 字母键点按时问它要不要换成旁边的键。
+    val adaptiveTouch = LocalAdaptiveKeyTouch.current
     val customAccent = LocalCustomAccent.current
     // 玻璃下键帽是按主题文字方向重新提亮/压暗的半透明材质，不是这里算出的底色；
     // 强调色文字要按玻璃键面（与普通文字同一方向的表面）取对比，否则会算成黑字压黑键。
@@ -459,6 +461,14 @@ fun SwipeableKeyButton(
         LocalT9GlideKeys.current == null && inputPreferences.cursorGesture != CursorGestureMode.KEYBOARD && ctrlTargets != null
     // 这个键在键盘坐标里的左上角（和 Shift 拖动用的 dragBounds 同一坐标），手指在键里的位置加上它就是键盘坐标。
     val slideOrigin = remember { floatArrayOf(0f, 0f) }
+    // 动态点击热区：手指在键里的位置加上它就是 [LetterGeometry] 里的坐标（和 place 用同一个外框）。
+    // 只给单个 a–z 字母键；符号键当 Ctrl、快捷键键面时照原样走 Ctrl+字母。
+    val adaptiveOrigin = remember { floatArrayOf(0f, 0f) }
+    val adaptiveLetter = text.singleOrNull()?.lowercaseChar()?.takeIf { it in 'a'..'z' && letterGroup?.length != 2 && ctrlShortcutLetter == null }
+    val retargetLetterTap: ((androidx.compose.ui.geometry.Offset) -> Boolean)? =
+        if (adaptiveTouch != null && adaptiveLetter != null && letterGeometry != null) remember(adaptiveTouch, adaptiveLetter, ctrlTargets) {
+            { pos -> ctrlTargets?.ctrl != true && adaptiveTouch.tapInstead(adaptiveLetter, adaptiveOrigin[0] + pos.x, adaptiveOrigin[1] + pos.y) }
+        } else null
     val menuKeyboard = LocalLongPressMenuKeyboard.current
     // 长按选项条在本键坐标里的位置，和气泡按同样的键、键盘位置算（见 processSwipeState 换成键盘坐标那一步）。
     val longPressMenuCells: (Int, Boolean) -> LongPressMenuCells = { count, iconMenu ->
@@ -758,10 +768,10 @@ fun SwipeableKeyButton(
                     ctrlTapFraction[0] = if (size.width > 0) down.position.x / size.width else 0.5f
                 }
             } else Modifier)
-            .pointerInput(reserveDragForGlide, letterGlideOwnsDrag, letterDragClaimKeys) {
+            .pointerInput(reserveDragForGlide, letterGlideOwnsDrag, letterDragClaimKeys, retargetLetterTap) {
                 // 滑行没接管的拖动抬手仍算点按（用户 11-10：快打一句吞一半的键）。键盘上手写接管得更远，没到也算点按。
                 detectExclusiveKeyGestures(reserveDragForGlide, letterGlide = letterGlideOwnsDrag,
-                    claimSpanKeys = letterDragClaimKeys) { currentActions }
+                    claimSpanKeys = letterDragClaimKeys, retargetLetterTap = retargetLetterTap) { currentActions }
             }
             .padding(edgeContentPadding)
             .onGloballyPositioned { coordinates ->
@@ -773,6 +783,11 @@ fun SwipeableKeyButton(
                 slideOrigin[1] = dragBounds.top - with(density) { edgeContentPadding.calculateTopPadding().toPx() }
                 // 滑行的键位与轨迹同在键盘卡片坐标里：悬浮键盘旋转后 boundsInRoot 是斜放键的外接框，滑行会落到别的键。
                 letterGeometry?.place(text, if (dragSpace.card == null) buttonBounds else dragSpace.bounds(coordinates), letterGroup)
+                if (retargetLetterTap != null) {
+                    val placed = if (dragSpace.card == null) buttonBounds else dragSpace.bounds(coordinates)
+                    adaptiveOrigin[0] = placed.left - with(density) { edgeContentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr).toPx() }
+                    adaptiveOrigin[1] = placed.top - with(density) { edgeContentPadding.calculateTopPadding().toPx() }
+                }
             }
             .padding(scaledKeyVisualPadding())
             .then(if (hexagonal) Modifier.honeycombCap() else Modifier)

@@ -6,6 +6,7 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.unit.dp
 import com.kingzcheung.xime.service.KeyLatencyProbe
@@ -145,6 +146,11 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
     letterGlide: Boolean = false,
     /** 字母键上的拖动多远才被接管（键宽的倍数）：滑行 [com.kingzcheung.xime.glide.GlideTracker.MIN_SPAN_KEYS]，键盘上手写更远。 */
     claimSpanKeys: Float = com.kingzcheung.xime.glide.GlideTracker.MIN_SPAN_KEYS,
+    /**
+     * 英文动态点击热区（[AdaptiveKeyTouch]，默认关时是 null）：字母键点按结算时拿按下的位置问一次，
+     * 落在键边上、旁边的键更可能是下一个字母时它打那个键并返回 true，这一下不再打本键。
+     */
+    retargetLetterTap: ((Offset) -> Boolean)? = null,
     currentActions: () -> KeyGestureActions,
 ) = coroutineScope {
     val gestureScope = this
@@ -161,6 +167,8 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
         handover = null
         val actions = currentActions()
         val letter = !actions.freeDirection && actions.text.length == 1 && actions.text[0].lowercaseChar() in 'a'..'z'
+        val retarget = retargetLetterTap?.takeIf { letter && down.type == PointerType.Touch }
+        val tapAction: () -> Unit = if (retarget == null) actions.onTap else ({ if (!retarget(down.position)) actions.onTap() })
         val latencyPress = KeyLatencyProbe.pressAt(down.uptimeMillis)
         val swipeThreshold = actions.verticalThresholdDp.dp.toPx()
         val horizontalThreshold = actions.horizontalThresholdDp.dp.toPx()
@@ -245,7 +253,7 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
                 outcome = Outcome.TAP_EARLY
                 longPressJob?.cancel()
                 TouchStats.early(touch)
-                KeyLatencyProbe.tap(latencyPress, actions.onTap)
+                KeyLatencyProbe.tap(latencyPress, tapAction)
                 actions.onPreview(SwipeState())
             }
         }
@@ -367,7 +375,7 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
                     val plainTap = !crossedSwipeThreshold && (actions.freeDirection || abs(dx) < horizontalCancelThreshold)
                     if (letter && !longPressed && !slid && !reserveDragForGlide && plainTap &&
                         KeyPressOrder.deferLetterTap(press, gestureScope) {
-                            KeyLatencyProbe.tap(latencyPress, actions.onTap)
+                            KeyLatencyProbe.tap(latencyPress, tapAction)
                         }) {
                         outcome = tap
                         break
@@ -382,8 +390,8 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
                         right -> { actions.onRight?.invoke(); Outcome.SWIPE }
                         reserveDragForGlide && moved ->
                             if (glideDriftIsTap(down.position, change.position, size.width.toFloat(), size.height.toFloat(),
-                                    viewConfiguration.touchSlop, letterGlide, claimSpanKeys)) { KeyLatencyProbe.tap(latencyPress, actions.onTap); tap } else Outcome.NONE_DRIFT
-                        plainTap -> { KeyLatencyProbe.tap(latencyPress, actions.onTap); tap }
+                                    viewConfiguration.touchSlop, letterGlide, claimSpanKeys)) { KeyLatencyProbe.tap(latencyPress, tapAction); tap } else Outcome.NONE_DRIFT
+                        plainTap -> { KeyLatencyProbe.tap(latencyPress, tapAction); tap }
                         // 没出字：滑过了阈值（那个方向没有动作），或者横着拖出了取消的距离。
                         crossedSwipeThreshold -> Outcome.NONE_BLOCKED
                         else -> Outcome.NONE_FAR

@@ -104,6 +104,14 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                             settings = settings.copy(mixedInput = it); settings.save(context)
                         }, costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.MIXED_INPUT)
                 })
+                // 动态点击热区（issue #344）：键看起来不变，只在点到两个键中间时按下一个字母的可能性判给邻键。
+                SettingsSection(title = "点击", content = {
+                    SettingsToggleItem(Icons.TwoTone.Abc, "动态点击热区",
+                        "点在两个键中间时，偏向更可能是下一个字母的那个键，键的样子不变。英文和全拼可用。",
+                        checked = settings.adaptiveKeyTouch, onCheckedChange = {
+                            settings = settings.copy(adaptiveKeyTouch = it); settings.save(context)
+                        })
+                })
                 SettingsSection(title = "按键排列与分词", content = {
                     val activeSchemaId = remember(context) { SettingsPreferences.getCurrentSchema(context) }
                     val schemeUsesSemicolon = remember(activeSchemaId) {

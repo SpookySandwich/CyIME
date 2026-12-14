@@ -159,6 +159,7 @@ fun KeyboardLayoutScreen(
                     uiState = uiState,
                     isAsciiMode = true,
                     modifier = modifier,
+                    typedEnglishWord = remember(candidateState) { { candidateState.value.pendingEnglishText } },
                 )
             }
 

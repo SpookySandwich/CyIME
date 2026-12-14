@@ -120,6 +120,8 @@ fun KeyboardLayout(
     modifier: Modifier = Modifier,
     /** 打字中的状态；只给 Shift 键读（Shift 键分词、「ing 放在 Shift 键上」），整块键盘不读它，免得每按一键整块重组。 */
     candidateState: androidx.compose.runtime.State<com.kingzcheung.xime.service.CandidateState>? = null,
+    /** 英文键盘正在打的单词，只给「动态点击热区」在点按那一刻读（英文键盘不传 [candidateState]，免得 Shift 键跟着变）。 */
+    typedEnglishWord: (() -> String)? = null,
 ) {
     // 配置或方案变化时，行列与间距一起更新。
     val cfgVer by KeysConfigHelper.configVersion.collectAsState()
@@ -372,6 +374,15 @@ fun KeyboardLayout(
     val splitRightG = splitKeyboard && !fourteenKey && !zhuyin && !honeycomb &&
         LocalKeyboardInputPreferences.current.splitRightG
     val isShifted = shiftMode.isShifted
+    // 动态点击热区（默认关，#344）：英文和全拼 26 键点在键边上时偏向更可能是下一个字母的邻键，见 AdaptiveKeyTouch。
+    val adaptiveTouchLanguage = adaptiveTouchLanguage(LocalKeyboardInputPreferences.current.adaptiveKeyTouch, isAsciiMode,
+        uiState.inputProfile, fourteenKey || letterLayout?.mergedGroups?.isNotEmpty() == true)
+    val adaptiveTyped: (() -> String)? = when (adaptiveTouchLanguage) {
+        AdaptiveTouchLanguage.ENGLISH -> typedEnglishWord
+        AdaptiveTouchLanguage.PINYIN -> candidateState?.let { state -> remember(state) { { state.value.inputText } } }
+        null -> null
+    }
+    val adaptiveKeyTouch = rememberAdaptiveKeyTouch(adaptiveTouchLanguage, geometry, adaptiveTyped, isShifted, onKeyPress)
 
     val context = LocalContext.current
     val kbColors = KeysConfigHelper.getKeyboardColors()
@@ -686,6 +697,7 @@ fun KeyboardLayout(
         LocalFourteenKeyLayout provides fourteenKey,
         LocalLongVowelOnL provides (longVowelKey == JapaneseLongVowelKey.L_KEY),
         LocalLetterGeometry provides geometry,
+        LocalAdaptiveKeyTouch provides adaptiveKeyTouch,
         LocalCustomLayout provides letterLayout,
         LocalEvenMergedKeys provides evenMergedKeys,
         LocalLongSwipeDownLabels provides longSwipeDownLabels,
