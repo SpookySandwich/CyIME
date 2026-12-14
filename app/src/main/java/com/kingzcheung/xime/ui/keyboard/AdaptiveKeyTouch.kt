@@ -36,11 +36,20 @@ internal class AdaptiveKeyTouch(
     /** 刚打完一个词的字母，下一下多半是空格（英文）。 */
     private val afterWord: () -> Boolean = { false },
     private val pressSpace: () -> Unit = {},
+    /** 已打的正好是一个完整的词的概率（英文）；不知道时给 0，不往空格换。 */
+    private val wordEnds: () -> Float = { 0f },
 ) {
     /** 点在 [letter] 键上 ([x], [y])（和 [LetterGeometry] 同一坐标）。换成了旁边的键时打那个键并返回 true。 */
     fun tapInstead(letter: Char, x: Float, y: Float): Boolean {
         val probabilities = next() ?: return false
-        val target = KeyTouchBias.resolve(geometry.snapshot(), letter, x, y, probabilities, reach())
+        val keys = geometry.snapshot()
+        // 最下一排点偏到空格那边、已打的正好是一个完整的词时算空格（英文，用户 12-14：to have 打成 tobhave）。
+        val space = geometry.space
+        if (space != null && KeyTouchBias.spaceBelow(keys, letter, x, y, space, wordEnds(), probabilities, reach())) {
+            pressSpace()
+            return true
+        }
+        val target = KeyTouchBias.resolve(keys, letter, x, y, probabilities, reach())
         if (target == letter) return false
         press(target)
         return true
@@ -143,6 +152,7 @@ internal fun rememberAdaptiveKeyTouch(
         }, reach = { reachNow },
             // 只管英文：全拼组字时句号、空格都会上屏，判错代价不一样，先不动。
             afterWord = { ascii && text().lastOrNull()?.isLetter() == true },
-            pressSpace = { keyPress("space") })
+            pressSpace = { keyPress("space") },
+            wordEnds = { val m = model; if (ascii && m != null) m.wordEnds(text()) else 0f })
     }
 }

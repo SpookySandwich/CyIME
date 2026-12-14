@@ -50,6 +50,14 @@ class LetterGeometry(
         if (changed) publishNeighbors()
     }
 
+    /** 空格键的位置（动态点击热区用，不进邻键表和滑行）。 */
+    @Volatile var space: LetterKeyRect? = null
+        private set
+
+    fun placeSpace(rect: Rect) {
+        space = LetterKeyRect(rect.left, rect.top, rect.width, rect.height)
+    }
+
     private fun publishNeighbors() = publish(encodeLetterNeighbors(if (mergedKeys.isEmpty()) keys else mergedKeys + keys))
 
     /** 当前各字母键的根坐标矩形（滑行识别用）。 */

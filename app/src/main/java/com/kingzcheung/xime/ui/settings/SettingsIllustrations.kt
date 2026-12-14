@@ -802,9 +802,9 @@ internal fun JapaneseLongVowelIllustration(mode: com.kingzcheung.xime.ui.keyboar
 
 
 /**
- * 动态点击热区的图例（用户 12-14 要的可视化）：画一块 26 键，假设刚打了 th，按设置的扩大范围把 e、a、i、o 等
- * 更可能的键实际吃进去的那块邻键边缘涂深。和键盘上同一个 [com.kingzcheung.xime.keyboard.KeyTouchBias.resolve]，
- * 只是下一个字母的概率是写死的示例。拖动滑块时跟着变。
+ * 动态点击热区的图例（用户 12-14：想看到可能的键变大）：画一块 26 键，假设刚打了 th，e、a、i、o 这些更可能的键
+ * 画成它实际点得到的那么大，盖住邻键被吃掉的那一条。范围和键盘上同一个 [com.kingzcheung.xime.keyboard.KeyTouchBias.resolve]
+ * 算出来，只是下一个字母的概率是写死的示例。拖动滑块时跟着变。
  */
 @Composable
 internal fun AdaptiveKeyTouchIllustration(reach: Float) = LegendKeyboardColors {
@@ -820,26 +820,30 @@ internal fun AdaptiveKeyTouchIllustration(reach: Float) = LegendKeyboardColors {
             mapOf('e' to 0.45f, 'a' to 0.2f, 'i' to 0.15f, 'o' to 0.12f, 'r' to 0.05f).forEach { (c, v) -> p[c - 'a'] = v }
         }
     }
-    // 每 0.5 个单位取一个点：原本属于哪个键、现在判给哪个键；两者不同的点就是被邻键吃进去的那块。
+    val likely = androidx.compose.runtime.remember { keys.keys.filter { afterTh[it - 'a'] >= 0.1f }.toSet() }
+    // 每 0.25 个单位取一个点，看判给了哪个键：可能的键实际点得到的范围取外框。
     val grown = androidx.compose.runtime.remember(reach) {
-        val step = 0.5f
-        buildList {
-            var y = step / 2
-            while (y < 42f) {
-                var x = step / 2
-                while (x < 100f) {
-                    val plain = keys.entries.firstOrNull { (_, r) -> x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height }?.key
-                    if (plain != null && com.kingzcheung.xime.keyboard.KeyTouchBias.resolve(keys, plain, x, y, afterTh, reach) != plain)
-                        add(androidx.compose.ui.geometry.Offset(x - step / 2, y - step / 2))
-                    x += step
+        val box = likely.associateWith { c -> keys.getValue(c).let { floatArrayOf(it.x, it.y, it.x + it.width, it.y + it.height) } }
+        val step = 0.25f
+        var y = step / 2
+        while (y < 42f) {
+            var x = step / 2
+            while (x < 100f) {
+                val plain = keys.entries.firstOrNull { (_, r) -> x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height }?.key
+                val got = plain?.let { com.kingzcheung.xime.keyboard.KeyTouchBias.resolve(keys, it, x, y, afterTh, reach) }
+                if (got != null && got != plain) box[got]?.let { b ->
+                    b[0] = minOf(b[0], x - step / 2); b[1] = minOf(b[1], y - step / 2)
+                    b[2] = maxOf(b[2], x + step / 2); b[3] = maxOf(b[3], y + step / 2)
                 }
-                y += step
+                x += step
             }
+            y += step
         }
+        box
     }
     val keyColor = MaterialTheme.colorScheme.surface
-    val grownColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-    val likelyColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+    val likelyColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f).compositeOver(keyColor)
+    val outline = MaterialTheme.colorScheme.primary
     val labelColor = MaterialTheme.colorScheme.onSurface
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     Column(Modifier.widthIn(max = SETTINGS_LEGEND_MAX_WIDTH).fillMaxWidth().testTag("adaptive-key-touch-legend")
@@ -848,21 +852,25 @@ internal fun AdaptiveKeyTouchIllustration(reach: Float) = LegendKeyboardColors {
         androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().aspectRatio(100f / 42f)) {
             val unit = size.width / 100f
             val gap = 0.6f * unit
-            for ((c, r) in keys) {
-                drawRoundRect(if (afterTh[c - 'a'] >= 0.1f) likelyColor.compositeOver(keyColor) else keyColor,
-                    androidx.compose.ui.geometry.Offset(r.x * unit + gap, r.y * unit + gap),
-                    androidx.compose.ui.geometry.Size(r.width * unit - 2 * gap, r.height * unit - 2 * gap),
-                    androidx.compose.ui.geometry.CornerRadius(1.2f * unit))
+            fun box(l: Float, t: Float, r: Float, b: Float, color: Color) = drawRoundRect(color,
+                androidx.compose.ui.geometry.Offset(l * unit + gap, t * unit + gap),
+                androidx.compose.ui.geometry.Size((r - l) * unit - 2 * gap, (b - t) * unit - 2 * gap),
+                androidx.compose.ui.geometry.CornerRadius(1.2f * unit))
+            for ((c, r) in keys) if (c !in likely) box(r.x, r.y, r.x + r.width, r.y + r.height, keyColor)
+            // 可能的键画成实际点得到的大小，压在邻键上面。
+            for (c in likely) grown.getValue(c).let { b ->
+                box(b[0], b[1], b[2], b[3], likelyColor)
+                drawRoundRect(outline, androidx.compose.ui.geometry.Offset(b[0] * unit + gap, b[1] * unit + gap),
+                    androidx.compose.ui.geometry.Size((b[2] - b[0]) * unit - 2 * gap, (b[3] - b[1]) * unit - 2 * gap),
+                    androidx.compose.ui.geometry.CornerRadius(1.2f * unit), style = androidx.compose.ui.graphics.drawscope.Stroke(0.3f * unit))
             }
-            val cell = androidx.compose.ui.geometry.Size(0.5f * unit + 0.5f, 0.5f * unit + 0.5f)
-            for (o in grown) drawRect(grownColor, androidx.compose.ui.geometry.Offset(o.x * unit, o.y * unit), cell)
             for ((c, r) in keys) {
                 val label = measurer.measure(c.toString(), androidx.compose.ui.text.TextStyle(color = labelColor, fontSize = 12.sp))
                 drawText(label, topLeft = androidx.compose.ui.geometry.Offset(
                     (r.x + r.width / 2) * unit - label.size.width / 2f, (r.y + r.height / 2) * unit - label.size.height / 2f))
             }
         }
-        Text("例：打了 th 之后，深色是 e、a、i、o 这些更可能的键从邻键那里多吃进去的部分，键的样子不变。",
+        Text("例：打了 th 之后，e、a、i、o 这些更可能的键点起来有这么大，盖住邻键靠近它的一条。键盘上键的样子不变。",
             style = MaterialTheme.typography.bodySmall)
     }
 }
