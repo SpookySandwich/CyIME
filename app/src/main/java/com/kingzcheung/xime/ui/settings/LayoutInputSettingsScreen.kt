@@ -107,11 +107,11 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                 // 动态点击热区（issue #344）：键看起来不变，只在点到两个键中间时按下一个字母的可能性判给邻键。
                 SettingsSection(title = "点击", content = {
                     SettingsToggleItem(Icons.TwoTone.Abc, "动态点击热区",
-                        "点在两个键中间时，偏向更可能是下一个字母的那个键，键的样子不变。英文和全拼可用；英文刚打完一个词时，点在句号、逗号键靠空格的一边算空格。",
+                        "点在两个键中间时，偏向更可能是下一个字母的那个键，键的样子不变。英文和全拼可用；英文刚打完一个词时，点在句号、逗号键或最下一排字母键靠空格的一边算空格。",
                         checked = settings.adaptiveKeyTouch, onCheckedChange = {
                             settings = settings.copy(adaptiveKeyTouch = it); settings.save(context)
                         })
-                    // 热区能扩大多少（用户 12-14）：边界最多往邻键里挪键宽的 10%–30%，上下排之间只挪一半；下面的图跟着变。
+                    // 热区能扩大多少（用户 12-14）：边界最多往邻键里挪键宽（上下排按键高）的 10%–40%；下面的图跟着变。
                     if (settings.adaptiveKeyTouch) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("热区能扩大多少：键宽的 ${kotlin.math.round(settings.adaptiveKeyTouchReach * 100).toInt()}%")
@@ -119,7 +119,7 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                             onValueChange = { settings = settings.copy(adaptiveKeyTouchReach = kotlin.math.round(it * 20f) / 20f) },
                             onValueChangeFinished = { settings.save(context) },
                             valueRange = com.kingzcheung.xime.keyboard.KeyTouchBias.MIN_REACH..com.kingzcheung.xime.keyboard.KeyTouchBias.MAX_REACH,
-                            steps = 3)
+                            steps = 5)
                         AdaptiveKeyTouchIllustration(settings.adaptiveKeyTouchReach)
                     }
                 })

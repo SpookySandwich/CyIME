@@ -1427,7 +1427,9 @@ fun KeyboardLayout(
                                 shadowEnabled = shadowEnabled,
                                 shadowElevation = shadowElevation,
                                 shadowShapeRadius = shadowShapeRadius,
-                                modifier = Modifier.weight(spaceWeight),
+                                // 动态点击热区：量下空格的位置，最下一排字母点偏到空格那边时能判成空格。
+                                modifier = Modifier.weight(spaceWeight).then(if (adaptiveKeyTouch != null)
+                                    Modifier.onGloballyPositioned { geometry.placeSpace(it.boundsInRoot()) } else Modifier),
                                 onKeyPress = onKeyPress,
                                 onKeyPressDown = onKeyPressDown,
                                 onKeyRelease = onKeyRelease,

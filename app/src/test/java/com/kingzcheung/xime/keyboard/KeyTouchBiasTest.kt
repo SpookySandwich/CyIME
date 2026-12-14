@@ -16,7 +16,7 @@ class KeyTouchBiasTest {
     // r 键是 x 120..160、y 0..60，中心 (140, 30)。
     @Test fun centreOfAKeyIsAlwaysThatKey() {
         assertEquals('r', KeyTouchBias.resolve(keyboard(), 'r', 140f, 30f, only('e')))
-        assertEquals('r', KeyTouchBias.resolve(keyboard(), 'r', 130f, 22f, only('e')))
+        assertEquals('r', KeyTouchBias.resolve(keyboard(), 'r', 135f, 22f, only('e')))
     }
 
     @Test fun edgeTapGoesToTheLikelyNeighbourOnThatSide() {
@@ -42,17 +42,41 @@ class KeyTouchBiasTest {
         assertEquals('e', KeyTouchBias.resolve(keyboard(), 'd', 112f, 62f, only('e')))
     }
 
-    @Test fun movesBetweenRowsAreHalfAsLarge() {
-        // u 是 x 240..280、y 0..60，h 在它左下方。打了 t 以后 h 远比 u 可能（用户 12-14：turned 打成 thrned）：
-        // 点在 u 下边往里 0.15 键高处还是 u，只有贴着下边缘才可能换成 h。
-        val afterT = only('h', 0.9f)
-        assertEquals('u', KeyTouchBias.resolve(keyboard(), 'u', 250f, 51f, afterT))
-        assertEquals('h', KeyTouchBias.resolve(keyboard(), 'u', 250f, 58f, afterT))
+    @Test fun likelyKeyGrowsIntoTheRowBelowAsFarAsSideways() {
+        // u 是 x 240..280、y 0..60，h 在它左下方（x 220..260、y 60..120）。打了 l 以后多半是 i、不是 j 这类（实测 like 打成 ljke）：
+        // 点在 u 下边往里 0.15 键高、正上方是 h 时，h 更可能就算 h；离下边缘 0.3 键高就够不着。
+        assertEquals('h', KeyTouchBias.resolve(keyboard(), 'u', 250f, 51f, only('h', 0.9f)))
+        assertEquals('u', KeyTouchBias.resolve(keyboard(), 'u', 250f, 42f, only('h', 0.9f)))
+    }
+
+    @Test fun spaceBelowTheBottomRowAfterAWholeWord() {
+        // b 是 x 220..260、y 120..180，空格在它下面 y 180..240。打完 to（完整的词）点在 b 下边缘算空格（实测 to have 打成 tobhave）。
+        val space = LetterKeyRect(140f, 180f, 200f, 60f)
+        val next = only('w', 0.5f)
+        assertTrue(KeyTouchBias.spaceBelow(keyboard(), 'b', 240f, 172f, space, 0.8f, next))
+        assertFalse(KeyTouchBias.spaceBelow(keyboard(), 'b', 240f, 150f, space, 0.8f, next))
+        // 词还没打完（下一个多半就是 b）时不换。
+        assertFalse(KeyTouchBias.spaceBelow(keyboard(), 'b', 240f, 172f, space, 0f, only('b', 0.9f)))
+        // 空格不在正下方时不管。
+        assertFalse(KeyTouchBias.spaceBelow(keyboard(), 'b', 240f, 172f, LetterKeyRect(300f, 180f, 40f, 60f), 0.8f, next))
+    }
+
+    @Test fun wordEndsCountsTheWholeWordAmongLongerOnes() {
+        val model = NextLetterModel(sequenceOf("to", "today", "tomato"))
+        assertTrue(model.wordEnds("to") > 0.3f)
+        assertEquals(0f, model.wordEnds("tom"), 0f)
+        assertEquals(0f, model.wordEnds("xyz"), 0f)
     }
 
     @Test fun tapNearTheBottomInTheMiddleDoesNotGoSideways() {
         // 点在 r 下边缘、左右在正中：可以换下排的键，但不会换成左右的 e、t。
         assertEquals('r', KeyTouchBias.resolve(keyboard(), 'r', 140f, 59f, only('e')))
+    }
+
+    @Test fun aNeighbourOnlyTakesTheStripNextToItsOwnEdge() {
+        // w 是 x 40..80、y 0..60；下排 a 是 x 20..60，s 是 x 60..100。点在 w 右下角，a 再可能也够不着（不在它上方）。
+        assertEquals('w', KeyTouchBias.resolve(keyboard(), 'w', 76f, 58f, only('a', 0.9f)))
+        assertEquals('a', KeyTouchBias.resolve(keyboard(), 'w', 50f, 58f, only('a', 0.9f)))
     }
 
     @Test fun reachSetsHowFarTheEdgeMoves() {
