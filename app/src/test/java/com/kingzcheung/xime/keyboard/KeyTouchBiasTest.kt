@@ -42,6 +42,37 @@ class KeyTouchBiasTest {
         assertEquals('e', KeyTouchBias.resolve(keyboard(), 'd', 112f, 62f, only('e')))
     }
 
+    @Test fun movesBetweenRowsAreHalfAsLarge() {
+        // u 是 x 240..280、y 0..60，h 在它左下方。打了 t 以后 h 远比 u 可能（用户 12-14：turned 打成 thrned）：
+        // 点在 u 下边往里 0.15 键高处还是 u，只有贴着下边缘才可能换成 h。
+        val afterT = only('h', 0.9f)
+        assertEquals('u', KeyTouchBias.resolve(keyboard(), 'u', 250f, 51f, afterT))
+        assertEquals('h', KeyTouchBias.resolve(keyboard(), 'u', 250f, 58f, afterT))
+    }
+
+    @Test fun tapNearTheBottomInTheMiddleDoesNotGoSideways() {
+        // 点在 r 下边缘、左右在正中：可以换下排的键，但不会换成左右的 e、t。
+        assertEquals('r', KeyTouchBias.resolve(keyboard(), 'r', 140f, 59f, only('e')))
+    }
+
+    @Test fun reachSetsHowFarTheEdgeMoves() {
+        // r 左边缘往里 0.15 键宽：默认能挪 0.2 键，换成 e；调到 0.1 键时还是 r。
+        assertEquals('e', KeyTouchBias.resolve(keyboard(), 'r', 126f, 30f, only('e'), reach = 0.2f))
+        assertEquals('r', KeyTouchBias.resolve(keyboard(), 'r', 126f, 30f, only('e'), reach = 0.1f))
+    }
+
+    @Test fun punctuationNextToSpaceGivesWayToSpaceAfterAWord() {
+        // 句号键在空格右边（空格在 -1 那侧）：点在靠空格的一条上算空格，点在中间、右边照旧是句号。
+        assertTrue(KeyTouchBias.spaceInstead(-0.45f, -1))
+        assertFalse(KeyTouchBias.spaceInstead(-0.2f, -1))
+        assertFalse(KeyTouchBias.spaceInstead(0.45f, -1))
+        // 逗号键在空格左边。
+        assertTrue(KeyTouchBias.spaceInstead(0.45f, 1))
+        assertFalse(KeyTouchBias.spaceInstead(-0.45f, 1))
+        assertFalse(KeyTouchBias.spaceInstead(-0.45f, 0))
+        assertFalse(KeyTouchBias.spaceInstead(-0.35f, -1, reach = 0.1f))
+    }
+
     @Test fun missingKeysOrBadInputKeepTheTouchedKey() {
         val keys = keyboard() - 'm'
         assertEquals('r', KeyTouchBias.resolve(keys, 'r', 122f, 30f, only('e')))

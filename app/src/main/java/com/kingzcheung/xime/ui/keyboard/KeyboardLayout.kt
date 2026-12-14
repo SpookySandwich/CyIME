@@ -382,7 +382,8 @@ fun KeyboardLayout(
         AdaptiveTouchLanguage.PINYIN -> candidateState?.let { state -> remember(state) { { state.value.inputText } } }
         null -> null
     }
-    val adaptiveKeyTouch = rememberAdaptiveKeyTouch(adaptiveTouchLanguage, geometry, adaptiveTyped, isShifted, onKeyPress)
+    val adaptiveKeyTouch = rememberAdaptiveKeyTouch(adaptiveTouchLanguage, geometry, adaptiveTyped, isShifted,
+        LocalKeyboardInputPreferences.current.adaptiveKeyTouchReach, onKeyPress)
 
     val context = LocalContext.current
     val kbColors = KeysConfigHelper.getKeyboardColors()
@@ -1228,9 +1229,10 @@ fun KeyboardLayout(
                     val commaLongPress = zhuyinCommaLongPressItems(zhuyin, isAsciiMode, KeysConfigHelper.getKeyGesture("'", isAsciiMode))
                     @Composable
                     fun RowScope.PunctuationKey(key: SpacePunctuationKey, tag: String, split: Boolean = false,
-                        longPress: List<String>? = null) =
+                        longPress: List<String>? = null, spaceSide: Int = 0) =
                         // 主副字符已按全角/半角写定并原样上屏；键面不能再转一次，否则角标与副字符的宽度相反。
-                        CompositionLocalProvider(LocalKeyboardPunctuation provides null) {
+                        // 动态点击热区：告诉键空格在哪边，打完词点偏到标点键靠空格那一条时算空格。
+                        CompositionLocalProvider(LocalKeyboardPunctuation provides null, LocalSpaceBeside provides spaceSide) {
                         SwipeableKeyButton(
                             layoutMode = KeysConfigHelper.getButtonLayout(isAsciiMode),
                             // 带分词的标点键不跟角标方向翻：' 画在左下角就下滑分词、副标点上滑（11-24 反馈「中文逗号下滑分词失效」）。
@@ -1293,7 +1295,7 @@ fun KeyboardLayout(
                                 )
                             }
 
-                            if (leftPunctuation != null) PunctuationKey(leftPunctuation, "qwerty-punctuation-key", leftSplit, commaLongPress)
+                            if (leftPunctuation != null) PunctuationKey(leftPunctuation, "qwerty-punctuation-key", leftSplit, commaLongPress, spaceSide = 1)
                             else if (commaOnLeft) {
                             // 逗号 — 从配置读取 "'"
                             val k2KeyGesture = KeysConfigHelper.getKeyGesture("'", isAsciiMode)
@@ -1437,7 +1439,7 @@ fun KeyboardLayout(
                             if (isVoiceMode && !isVoiceSticky) DummyKeyButton(
                                 backgroundColor = keyBackgroundColor.copy(alpha = 0.5f),
                                 modifier = Modifier.weight(bottom.punctuation)
-                            ) else PunctuationKey(rightPunctuation, "qwerty-period-key", rightSplit)
+                            ) else PunctuationKey(rightPunctuation, "qwerty-period-key", rightSplit, spaceSide = -1)
                         }
 
                         // 注音对齐排列的 ㄦ 和删除键：同 Gboard 直线型，排在空格右边。

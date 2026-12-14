@@ -465,10 +465,17 @@ fun SwipeableKeyButton(
     // 只给单个 a–z 字母键；符号键当 Ctrl、快捷键键面时照原样走 Ctrl+字母。
     val adaptiveOrigin = remember { floatArrayOf(0f, 0f) }
     val adaptiveLetter = text.singleOrNull()?.lowercaseChar()?.takeIf { it in 'a'..'z' && letterGroup?.length != 2 && ctrlShortcutLetter == null }
-    val retargetLetterTap: ((androidx.compose.ui.geometry.Offset) -> Boolean)? =
-        if (adaptiveTouch != null && adaptiveLetter != null && letterGeometry != null) remember(adaptiveTouch, adaptiveLetter, ctrlTargets) {
-            { pos -> ctrlTargets?.ctrl != true && adaptiveTouch.tapInstead(adaptiveLetter, adaptiveOrigin[0] + pos.x, adaptiveOrigin[1] + pos.y) }
-        } else null
+    val spaceBeside = LocalSpaceBeside.current
+    val retargetLetterTap: ((androidx.compose.ui.geometry.Offset, androidx.compose.ui.unit.IntSize) -> Boolean)? = when {
+        adaptiveTouch != null && adaptiveLetter != null && letterGeometry != null -> remember(adaptiveTouch, adaptiveLetter, ctrlTargets) {
+            { pos, _ -> ctrlTargets?.ctrl != true && adaptiveTouch.tapInstead(adaptiveLetter, adaptiveOrigin[0] + pos.x, adaptiveOrigin[1] + pos.y) }
+        }
+        // 空格旁边的句号、逗号键：只看点在键里的横向位置，不进 LetterGeometry。
+        adaptiveTouch != null && spaceBeside != 0 -> remember(adaptiveTouch, spaceBeside) {
+            { pos, size -> size.width > 0 && adaptiveTouch.spaceInstead(pos.x / size.width - 0.5f, spaceBeside) }
+        }
+        else -> null
+    }
     val menuKeyboard = LocalLongPressMenuKeyboard.current
     // 长按选项条在本键坐标里的位置，和气泡按同样的键、键盘位置算（见 processSwipeState 换成键盘坐标那一步）。
     val longPressMenuCells: (Int, Boolean) -> LongPressMenuCells = { count, iconMenu ->

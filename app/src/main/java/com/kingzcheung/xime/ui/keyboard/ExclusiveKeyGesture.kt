@@ -149,8 +149,9 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
     /**
      * 动态点击热区（[AdaptiveKeyTouch]，默认关时是 null）：字母键点按结算时拿按下的位置问一次，
      * 落在键边上、旁边的键更可能是下一个字母时它打那个键并返回 true，这一下不再打本键。
+     * 空格旁边的句号、逗号键也问一次（第二个参数是键的大小），打完词点偏到靠空格一边时它打空格。
      */
-    retargetLetterTap: ((Offset) -> Boolean)? = null,
+    retargetLetterTap: ((Offset, androidx.compose.ui.unit.IntSize) -> Boolean)? = null,
     currentActions: () -> KeyGestureActions,
 ) = coroutineScope {
     val gestureScope = this
@@ -167,8 +168,10 @@ internal suspend fun PointerInputScope.detectExclusiveKeyGestures(
         handover = null
         val actions = currentActions()
         val letter = !actions.freeDirection && actions.text.length == 1 && actions.text[0].lowercaseChar() in 'a'..'z'
-        val retarget = retargetLetterTap?.takeIf { letter && down.type == PointerType.Touch }
-        val tapAction: () -> Unit = if (retarget == null) actions.onTap else ({ if (!retarget(down.position)) actions.onTap() })
+        // 空格旁边的句号、逗号键也问（打完词点偏到标点上时换成空格）。
+        val spaceNeighbour = !actions.freeDirection && (actions.text == "." || actions.text == ",")
+        val retarget = retargetLetterTap?.takeIf { (letter || spaceNeighbour) && down.type == PointerType.Touch }
+        val tapAction: () -> Unit = if (retarget == null) actions.onTap else ({ if (!retarget(down.position, size)) actions.onTap() })
         val latencyPress = KeyLatencyProbe.pressAt(down.uptimeMillis)
         val swipeThreshold = actions.verticalThresholdDp.dp.toPx()
         val horizontalThreshold = actions.horizontalThresholdDp.dp.toPx()
